@@ -1,30 +1,27 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
-
 import 'package:flutter_application_2/main.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
-
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
-
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
+  testWidgets('Blok bazlı arayüz açılır ve blok/kat geçişi çalışır',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(const FacultyNavigatorApp());
+    await tester.runAsync(() async {
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    });
     await tester.pump();
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    // Üst blok seçici ve engelsiz modu doğrula
+    expect(find.text('D Blok'), findsOneWidget);
+    expect(find.text('C Blok'), findsOneWidget);
+    expect(find.text('B Blok'), findsOneWidget);
+    expect(find.text('A Blok'), findsOneWidget);
+    expect(find.text('Galeri'), findsOneWidget);
+    expect(find.text('Engelsiz'), findsOneWidget);
+    expect(find.text('Bilgisayar Mühendisliği'), findsOneWidget);
+
+    // Galeri sekmesine geçildiğinde İdari Birimler / Ana Giriş bağlamı görünür
+    await tester.tap(find.text('Galeri'));
+    await tester.pump();
+    expect(find.text('Ana Giriş, Dekanlık ve İdari Birimler'), findsOneWidget);
   });
 }

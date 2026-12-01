@@ -1,0 +1,1204 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Elektrik-Elektronik Fakültesi Harita Editörü</title>
+  <style>
+    :root {
+      --bg: #f5f5f7;
+      --surface: #ffffff;
+      --surface-muted: #f2f2f7;
+      --hairline: #e5e5ea;
+      --border: #d1d1d6;
+      --ink: #1d1d1f;
+      --ink-secondary: #6e6e73;
+      --ink-muted: #8e8e93;
+      --accent: #0066cc;
+      --accent-hover: #0055ad;
+      --danger: #d93025;
+      --green: #1e8e3e;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--hairline);
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      font-weight: 600;
+      font-size: 16px;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .mode-group {
+      display: inline-flex;
+      background: var(--surface-muted);
+      border-radius: 8px;
+      padding: 2px;
+      gap: 2px;
+    }
+
+    button, .file-btn {
+      font-family: inherit;
+      background: var(--surface);
+      color: var(--ink);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+    }
+
+    .mode-group button {
+      border: none;
+      background: transparent;
+      color: var(--ink-secondary);
+      border-radius: 6px;
+    }
+
+    .mode-group button.active {
+      background: var(--surface);
+      color: var(--ink);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+    }
+
+    button:hover, .file-btn:hover { background: var(--surface-muted); }
+    .mode-group button.active:hover { background: var(--surface); }
+
+    button.btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+    button.btn-primary:hover { background: var(--accent-hover); }
+
+    button.btn-danger {
+      background: var(--surface);
+      border-color: rgba(217, 48, 37, 0.35);
+      color: var(--danger);
+    }
+    button.btn-danger:hover { background: #fdf2f2; }
+
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    input[type="file"] { display: none; }
+
+    main {
+      flex: 1;
+      display: flex;
+      min-height: 0;
+    }
+
+    .canvas-area {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .floor-bar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--hairline);
+      padding: 8px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .floor-tabs {
+      display: inline-flex;
+      background: var(--surface-muted);
+      padding: 2px;
+      border-radius: 8px;
+      gap: 2px;
+      flex-wrap: wrap;
+    }
+
+    .floor-tab {
+      border: none;
+      background: transparent;
+      color: var(--ink-secondary);
+      padding: 5px 10px;
+      border-radius: 6px;
+      font-size: 12.5px;
+      font-weight: 500;
+    }
+
+    .floor-tab.active {
+      background: var(--surface);
+      color: var(--ink);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-size: 12px;
+      color: var(--ink-secondary);
+    }
+
+    .legend-item { display: inline-flex; align-items: center; gap: 5px; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+
+    .canvas-wrapper {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: auto;
+      padding: 16px;
+    }
+
+    canvas {
+      background: var(--surface);
+      border: 1px solid var(--hairline);
+      border-radius: 12px;
+      max-width: 100%;
+      max-height: 100%;
+      cursor: crosshair;
+    }
+
+    .status-bar {
+      background: var(--surface);
+      border-top: 1px solid var(--hairline);
+      padding: 8px 16px;
+      font-size: 12px;
+      color: var(--ink-secondary);
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    aside {
+      width: 344px;
+      background: var(--surface);
+      border-left: 1px solid var(--hairline);
+      overflow-y: auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .card {
+      background: var(--bg);
+      border: 1px solid var(--hairline);
+      border-radius: 12px;
+      padding: 12px;
+    }
+
+    .card h3 {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink);
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .field { margin-bottom: 8px; }
+    .field label {
+      display: block;
+      font-size: 12px;
+      color: var(--ink-secondary);
+      margin-bottom: 4px;
+    }
+
+    .field input[type="text"],
+    .field input[type="number"],
+    .field select {
+      font-family: inherit;
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--ink);
+      padding: 7px 10px;
+      border-radius: 8px;
+      font-size: 13px;
+    }
+
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 8px 0;
+      font-size: 13px;
+      color: var(--ink);
+    }
+
+    .btn-row { display: flex; gap: 8px; margin-top: 8px; }
+    .btn-row button { flex: 1; justify-content: center; }
+
+    .list-box {
+      max-height: 140px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .list-item {
+      background: var(--surface);
+      border: 1px solid var(--hairline);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .list-item small { color: var(--ink-secondary); display: block; }
+
+    .hint { font-size: 12px; color: var(--ink-secondary); line-height: 1.45; }
+
+    .toast {
+      position: fixed;
+      bottom: 44px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--ink);
+      color: #ffffff;
+      padding: 8px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 500;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+      z-index: 99;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">Elektrik-Elektronik Fakültesi Harita Editörü</div>
+    <div class="toolbar">
+      <div class="mode-group">
+        <button id="mode-node" class="active">Düğüm ekle</button>
+        <button id="mode-edge">Bağlantı çiz</button>
+        <button id="mode-select">Seç ve düzenle</button>
+      </div>
+
+      <label class="file-btn">
+        Kat planı yükle
+        <input type="file" id="floor-image-input" accept="image/png,image/jpeg,image/webp" />
+      </label>
+
+      <label class="file-btn">
+        JSON içe aktar
+        <input type="file" id="json-import-input" accept="application/json,.json" />
+      </label>
+
+      <button id="btn-export-json" class="btn-primary">graph_data.json indir</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="canvas-area">
+      <div class="floor-bar">
+        <div class="floor-tabs" id="floor-tabs"></div>
+        <div class="legend">
+          <span class="legend-item"><span class="dot" style="background:#0066cc"></span>Oda</span>
+          <span class="legend-item"><span class="dot" style="background:#8e8e93"></span>Koridor</span>
+          <span class="legend-item"><span class="dot" style="background:#b25e09"></span>Merdiven</span>
+          <span class="legend-item"><span class="dot" style="background:#5856d6"></span>Asansör</span>
+          <span class="legend-item"><span class="dot" style="background:#1e8e3e"></span>Giriş</span>
+          <span class="legend-item"><span class="dot" style="background:#0e7490"></span>WC</span>
+        </div>
+      </div>
+
+      <div class="canvas-wrapper">
+        <canvas id="map-canvas" width="1280" height="853"></canvas>
+      </div>
+
+      <div class="status-bar">
+        <span id="status-mode">Mod: Düğüm ekle</span>
+        <span id="status-coords">x: 0.000, y: 0.000</span>
+        <span id="status-stats">Kat: 1, Düğüm: 0, Kenar: 0</span>
+      </div>
+    </section>
+
+    <aside>
+      <div class="card">
+        <h3>Bina ve kat ayarları</h3>
+        <div class="field">
+          <label for="building-name">Bina adı</label>
+          <input type="text" id="building-name" value="Elektrik-Elektronik Fakültesi" />
+        </div>
+        <div class="row">
+          <div class="field">
+            <label for="floor-id-input">Kat no</label>
+            <input type="number" id="floor-id-input" value="-1" />
+          </div>
+          <div class="field">
+            <label for="floor-name-input">Kat adı</label>
+            <input type="text" id="floor-name-input" value="Bodrum Kat (-1)" />
+          </div>
+        </div>
+        <div class="field">
+          <label for="floor-asset-input">Asset yolu</label>
+          <input type="text" id="floor-asset-input" value="assets/maps/floor_-1.png" />
+        </div>
+        <div class="btn-row">
+          <button id="btn-update-floor" class="btn-primary">Katı güncelle</button>
+          <button id="btn-add-floor">Yeni kat</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>
+          <span id="node-panel-title">Düğüm bilgileri</span>
+          <span id="node-coords-badge" style="font-size:11px;color:#0066cc;font-variant-numeric:tabular-nums;"></span>
+        </h3>
+        <div class="row">
+          <div class="field">
+            <label for="node-id">Düğüm ID</label>
+            <input type="text" id="node-id" placeholder="D_0_D_012" />
+          </div>
+          <div class="field">
+            <label for="node-type">Tür</label>
+            <select id="node-type">
+              <option value="room">Oda / Birim</option>
+              <option value="corridor">Koridor</option>
+              <option value="stairs">Merdiven</option>
+              <option value="elevator">Asansör</option>
+              <option value="entrance">Giriş</option>
+              <option value="restroom">WC</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="node-label">Etiket</label>
+          <input type="text" id="node-label" placeholder="D-012 Amfi" />
+        </div>
+        <div class="field">
+          <label for="node-keywords">Anahtar kelimeler</label>
+          <input type="text" id="node-keywords" placeholder="d012, amfi, derslik" />
+        </div>
+        <div class="field">
+          <label for="node-qr">QR kod</label>
+          <input type="text" id="node-qr" placeholder="QR_D_0_D_012" />
+        </div>
+        <div class="btn-row">
+          <button id="btn-save-node" class="btn-primary">Kaydet</button>
+          <button id="btn-delete-node" class="btn-danger" disabled>Sil</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Bağlantı ayarları</h3>
+        <p class="hint" id="edge-hint">İki düğüme sırayla tıklayarak çift yönlü bağlantı oluşturun</p>
+        <div class="row" style="margin-top:8px;">
+          <div class="field">
+            <label for="edge-transition">Geçiş türü</label>
+            <select id="edge-transition">
+              <option value="walk">Yürüme</option>
+              <option value="stairs">Merdiven</option>
+              <option value="elevator">Asansör</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="edge-weight">Ağırlık</label>
+            <input type="number" step="0.1" id="edge-weight" placeholder="Otomatik" />
+          </div>
+        </div>
+        <label class="checkbox-row">
+          <input type="checkbox" id="edge-accessible" checked />
+          Engelsiz rota uyumlu
+        </label>
+        <div class="btn-row">
+          <button id="btn-update-edge" class="btn-primary" disabled>Güncelle</button>
+          <button id="btn-delete-edge" class="btn-danger" disabled>Sil</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Katlar arası bağlantı</h3>
+        <div class="field">
+          <label for="cf-from">Başlangıç düğümü</label>
+          <select id="cf-from"></select>
+        </div>
+        <div class="field">
+          <label for="cf-to">Hedef düğümü</label>
+          <select id="cf-to"></select>
+        </div>
+        <div class="row">
+          <div class="field">
+            <label for="cf-type">Geçiş türü</label>
+            <select id="cf-type">
+              <option value="elevator">Asansör</option>
+              <option value="stairs">Merdiven</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="cf-weight">Ağırlık</label>
+            <input type="number" step="0.5" id="cf-weight" value="18" />
+          </div>
+        </div>
+        <label class="checkbox-row">
+          <input type="checkbox" id="cf-accessible" checked />
+          Engelsiz geçiş
+        </label>
+        <button id="btn-add-cross-floor" class="btn-primary" style="width:100%;justify-content:center;">
+          Katlar arası bağlantı ekle
+        </button>
+        <div class="list-box" id="cross-floor-list"></div>
+      </div>
+    </aside>
+  </main>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    (() => {
+      const NODE_COLORS = {
+        room: "#0066cc",
+        corridor: "#8e8e93",
+        stairs: "#b25e09",
+        elevator: "#5856d6",
+        entrance: "#1e8e3e",
+        restroom: "#0e7490",
+      };
+
+      const state = {
+        building_name: "Elektrik-Elektronik Fakültesi",
+        floors: [
+          {
+            floor_id: -1,
+            floor_name: "Bodrum Kat (-1)",
+            image_asset: "assets/maps/floor_-1.png",
+            width: 2400,
+            height: 1600,
+          },
+        ],
+        nodes: [],
+        edges: [],
+        activeFloorId: -1,
+        floorImages: {},
+        mode: "node",
+        pendingCoord: null,
+        edgeStartNodeId: null,
+        selectedNodeId: null,
+        selectedEdgeIndex: null,
+        draggingNodeId: null,
+      };
+
+      const canvas = document.getElementById("map-canvas");
+      const ctx = canvas.getContext("2d");
+      const floorTabsEl = document.getElementById("floor-tabs");
+      const statusModeEl = document.getElementById("status-mode");
+      const statusCoordsEl = document.getElementById("status-coords");
+      const statusStatsEl = document.getElementById("status-stats");
+      const toastEl = document.getElementById("toast");
+
+      const buildingNameInput = document.getElementById("building-name");
+      const floorIdInput = document.getElementById("floor-id-input");
+      const floorNameInput = document.getElementById("floor-name-input");
+      const floorAssetInput = document.getElementById("floor-asset-input");
+
+      const nodeIdInput = document.getElementById("node-id");
+      const nodeTypeSelect = document.getElementById("node-type");
+      const nodeLabelInput = document.getElementById("node-label");
+      const nodeKeywordsInput = document.getElementById("node-keywords");
+      const nodeQrInput = document.getElementById("node-qr");
+      const nodeCoordsBadge = document.getElementById("node-coords-badge");
+      const nodePanelTitle = document.getElementById("node-panel-title");
+      const btnSaveNode = document.getElementById("btn-save-node");
+      const btnDeleteNode = document.getElementById("btn-delete-node");
+
+      const edgeTransitionSelect = document.getElementById("edge-transition");
+      const edgeWeightInput = document.getElementById("edge-weight");
+      const edgeAccessibleCheckbox = document.getElementById("edge-accessible");
+      const edgeHintEl = document.getElementById("edge-hint");
+      const btnUpdateEdge = document.getElementById("btn-update-edge");
+      const btnDeleteEdge = document.getElementById("btn-delete-edge");
+
+      const cfFromSelect = document.getElementById("cf-from");
+      const cfToSelect = document.getElementById("cf-to");
+      const cfTypeSelect = document.getElementById("cf-type");
+      const cfWeightInput = document.getElementById("cf-weight");
+      const cfAccessibleCheckbox = document.getElementById("cf-accessible");
+      const cfListEl = document.getElementById("cross-floor-list");
+
+      function showToast(msg, isError = false) {
+        toastEl.textContent = msg;
+        toastEl.style.background = isError ? "#d93025" : "#1d1d1f";
+        toastEl.classList.add("show");
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => toastEl.classList.remove("show"), 2400);
+      }
+
+      const getActiveFloor = () =>
+        state.floors.find((f) => f.floor_id === state.activeFloorId) || state.floors[0];
+      const getNodeById = (id) => state.nodes.find((n) => n.id === id);
+      const getActiveFloorNodes = () =>
+        state.nodes.filter((n) => n.floor_id === state.activeFloorId);
+      const roundCoord = (v) => Math.round(Math.max(0, Math.min(1, v)) * 10000) / 10000;
+
+      function computeEuclideanWeight(a, b) {
+        const floor = getActiveFloor();
+        const dx = (a.x - b.x) * (floor ? floor.width : 2400);
+        const dy = (a.y - b.y) * (floor ? floor.height : 1600);
+        return Math.max(0.5, Math.round((Math.hypot(dx, dy) / 22) * 10) / 10);
+      }
+
+      function setMode(mode) {
+        state.mode = mode;
+        state.edgeStartNodeId = null;
+        state.pendingCoord = null;
+        document.querySelectorAll(".mode-group button").forEach((b) => b.classList.remove("active"));
+        document.getElementById(`mode-${mode}`).classList.add("active");
+        if (mode === "node") {
+          canvas.style.cursor = "crosshair";
+          statusModeEl.textContent = "Mod: Düğüm ekle";
+        } else if (mode === "edge") {
+          canvas.style.cursor = "pointer";
+          statusModeEl.textContent = "Mod: Bağlantı çiz";
+        } else {
+          canvas.style.cursor = "default";
+          statusModeEl.textContent = "Mod: Seç ve düzenle";
+        }
+        render();
+      }
+
+      function syncFloorInputs() {
+        const floor = getActiveFloor();
+        if (!floor) return;
+        floorIdInput.value = floor.floor_id;
+        floorNameInput.value = floor.floor_name;
+        floorAssetInput.value = floor.image_asset;
+        const scale = Math.min(1, 1280 / floor.width);
+        canvas.width = Math.round(floor.width * scale);
+        canvas.height = Math.round(floor.height * scale);
+      }
+
+      function renderFloorTabs() {
+        floorTabsEl.innerHTML = "";
+        state.floors
+          .slice()
+          .sort((a, b) => a.floor_id - b.floor_id)
+          .forEach((f) => {
+            const btn = document.createElement("button");
+            btn.className = "floor-tab" + (f.floor_id === state.activeFloorId ? " active" : "");
+            btn.textContent = f.floor_name;
+            btn.onclick = () => {
+              state.activeFloorId = f.floor_id;
+              state.selectedNodeId = null;
+              state.selectedEdgeIndex = null;
+              state.edgeStartNodeId = null;
+              state.pendingCoord = null;
+              syncFloorInputs();
+              syncNodePanel();
+              syncEdgePanel();
+              renderFloorTabs();
+              render();
+            };
+            floorTabsEl.appendChild(btn);
+          });
+      }
+
+      function suggestNodeId() {
+        const tag = state.activeFloorId === -1 ? "M1" : String(state.activeFloorId);
+        let i = 1;
+        while (getNodeById(`F_${tag}_N${i}`)) i++;
+        return `F_${tag}_N${i}`;
+      }
+
+      function syncNodePanel() {
+        if (state.selectedNodeId) {
+          const n = getNodeById(state.selectedNodeId);
+          if (!n) return;
+          nodePanelTitle.textContent = n.id;
+          nodeCoordsBadge.textContent = `${n.x.toFixed(3)}, ${n.y.toFixed(3)}`;
+          nodeIdInput.value = n.id;
+          nodeTypeSelect.value = n.type;
+          nodeLabelInput.value = n.label;
+          nodeKeywordsInput.value = (n.keywords || []).join(", ");
+          nodeQrInput.value = n.qr_code || "";
+          btnDeleteNode.disabled = false;
+        } else if (state.pendingCoord) {
+          const suggested = suggestNodeId();
+          nodePanelTitle.textContent = "Yeni düğüm";
+          nodeCoordsBadge.textContent = `${state.pendingCoord.x.toFixed(3)}, ${state.pendingCoord.y.toFixed(3)}`;
+          nodeIdInput.value = suggested;
+          nodeLabelInput.value = "";
+          nodeKeywordsInput.value = "";
+          nodeQrInput.value = `QR_${suggested}`;
+          btnDeleteNode.disabled = true;
+          nodeLabelInput.focus();
+        } else {
+          nodePanelTitle.textContent = "Düğüm bilgileri";
+          nodeCoordsBadge.textContent = "";
+          btnDeleteNode.disabled = true;
+        }
+      }
+
+      function syncEdgePanel() {
+        if (state.selectedEdgeIndex !== null && state.edges[state.selectedEdgeIndex]) {
+          const e = state.edges[state.selectedEdgeIndex];
+          edgeHintEl.textContent = `Seçili: ${e.from} - ${e.to}`;
+          edgeTransitionSelect.value = e.transition_type;
+          edgeWeightInput.value = e.weight;
+          edgeAccessibleCheckbox.checked = Boolean(e.is_accessible);
+          btnUpdateEdge.disabled = false;
+          btnDeleteEdge.disabled = false;
+        } else {
+          edgeHintEl.textContent = state.edgeStartNodeId
+            ? `Başlangıç: ${state.edgeStartNodeId}. Hedef düğüme tıklayın`
+            : "İki düğüme sırayla tıklayarak çift yönlü bağlantı oluşturun";
+          btnUpdateEdge.disabled = true;
+          btnDeleteEdge.disabled = true;
+        }
+      }
+
+      function renderCrossFloorControls() {
+        const sortedNodes = state.nodes.slice().sort((a, b) => a.floor_id - b.floor_id || a.id.localeCompare(b.id));
+        const html = sortedNodes
+          .map((n) => `<option value="${n.id}">[Kat ${n.floor_id}] ${n.label || n.id}</option>`)
+          .join("");
+        const prevFrom = cfFromSelect.value;
+        const prevTo = cfToSelect.value;
+        cfFromSelect.innerHTML = html;
+        cfToSelect.innerHTML = html;
+        if (prevFrom) cfFromSelect.value = prevFrom;
+        if (prevTo) cfToSelect.value = prevTo;
+
+        cfListEl.innerHTML = "";
+        state.edges.forEach((edge, idx) => {
+          const a = getNodeById(edge.from);
+          const b = getNodeById(edge.to);
+          if (!a || !b || a.floor_id === b.floor_id) return;
+          const item = document.createElement("div");
+          item.className = "list-item";
+          item.innerHTML = `
+            <div>
+              <strong>${a.id} - ${b.id}</strong>
+              <small>${edge.transition_type}, w: ${edge.weight}, ${edge.is_accessible ? "Engelsiz" : "Merdiven"}</small>
+            </div>
+          `;
+          const del = document.createElement("button");
+          del.className = "btn-danger";
+          del.textContent = "Sil";
+          del.style.padding = "3px 8px";
+          del.style.fontSize = "11px";
+          del.onclick = () => {
+            state.edges.splice(idx, 1);
+            if (state.selectedEdgeIndex === idx) state.selectedEdgeIndex = null;
+            renderCrossFloorControls();
+            syncEdgePanel();
+            render();
+            showToast("Katlar arası bağlantı silindi");
+          };
+          item.appendChild(del);
+          cfListEl.appendChild(item);
+        });
+      }
+
+      function getCanvasPoint(evt) {
+        const rect = canvas.getBoundingClientRect();
+        return {
+          x: roundCoord((evt.clientX - rect.left) / rect.width),
+          y: roundCoord((evt.clientY - rect.top) / rect.height),
+        };
+      }
+
+      function hitTestNode(nx, ny) {
+        const px = nx * canvas.width;
+        const py = ny * canvas.height;
+        const nodes = getActiveFloorNodes();
+        for (let i = nodes.length - 1; i >= 0; i--) {
+          const n = nodes[i];
+          if (Math.hypot(n.x * canvas.width - px, n.y * canvas.height - py) <= 12) return n;
+        }
+        return null;
+      }
+
+      function pointToSegmentDist(px, py, x1, y1, x2, y2) {
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const lenSq = dx * dx + dy * dy;
+        if (lenSq === 0) return Math.hypot(px - x1, py - y1);
+        const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / lenSq));
+        return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+      }
+
+      function hitTestEdge(nx, ny) {
+        const px = nx * canvas.width;
+        const py = ny * canvas.height;
+        for (let i = 0; i < state.edges.length; i++) {
+          const e = state.edges[i];
+          const a = getNodeById(e.from);
+          const b = getNodeById(e.to);
+          if (!a || !b || a.floor_id !== state.activeFloorId || b.floor_id !== state.activeFloorId) continue;
+          if (pointToSegmentDist(px, py, a.x * canvas.width, a.y * canvas.height, b.x * canvas.width, b.y * canvas.height) <= 7) {
+            return i;
+          }
+        }
+        return null;
+      }
+
+      function render() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        const img = state.floorImages[state.activeFloorId];
+        if (img) {
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        } else {
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.strokeStyle = "#f0f0f5";
+          ctx.lineWidth = 1;
+          for (let x = 0; x < canvas.width; x += 40) {
+            ctx.beginPath();
+            ctx.moveTo(x, 0);
+            ctx.lineTo(x, canvas.height);
+            ctx.stroke();
+          }
+          for (let y = 0; y < canvas.height; y += 40) {
+            ctx.beginPath();
+            ctx.moveTo(0, y);
+            ctx.lineTo(canvas.width, y);
+            ctx.stroke();
+          }
+          ctx.fillStyle = "#8e8e93";
+          ctx.font = '500 15px -apple-system, "SF Pro Text", sans-serif';
+          ctx.textAlign = "center";
+          ctx.fillText(
+            "Üst menüden kat planı görseli veya graph_data.json yükleyebilirsiniz",
+            canvas.width / 2,
+            canvas.height / 2
+          );
+        }
+
+        state.edges.forEach((edge, idx) => {
+          const a = getNodeById(edge.from);
+          const b = getNodeById(edge.to);
+          if (!a || !b || a.floor_id !== state.activeFloorId || b.floor_id !== state.activeFloorId) return;
+
+          const x1 = a.x * canvas.width;
+          const y1 = a.y * canvas.height;
+          const x2 = b.x * canvas.width;
+          const y2 = b.y * canvas.height;
+          const isSelected = state.selectedEdgeIndex === idx;
+
+          ctx.save();
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x2, y2);
+          ctx.lineWidth = isSelected ? 4 : 2.2;
+          ctx.strokeStyle = isSelected ? "#d93025" : edge.is_accessible ? "#0066cc" : "#b25e09";
+          if (!edge.is_accessible) ctx.setLineDash([6, 4]);
+          ctx.stroke();
+          ctx.restore();
+        });
+
+        getActiveFloorNodes().forEach((n) => {
+          const x = n.x * canvas.width;
+          const y = n.y * canvas.height;
+          const isSelected = state.selectedNodeId === n.id || state.edgeStartNodeId === n.id;
+
+          ctx.beginPath();
+          ctx.arc(x, y, isSelected ? 7.5 : 5.5, 0, Math.PI * 2);
+          ctx.fillStyle = NODE_COLORS[n.type] || "#0066cc";
+          ctx.fill();
+          ctx.lineWidth = isSelected ? 2.5 : 1.5;
+          ctx.strokeStyle = isSelected ? "#d93025" : "#ffffff";
+          ctx.stroke();
+
+          if (isSelected || n.type !== "corridor") {
+            const caption = (n.label || n.id).split(" ")[0];
+            ctx.font = '500 10.5px -apple-system, "SF Pro Text", sans-serif';
+            ctx.fillStyle = "#1d1d1f";
+            ctx.textAlign = "center";
+            ctx.fillText(caption, x, y - 10);
+          }
+        });
+
+        if (state.pendingCoord) {
+          const x = state.pendingCoord.x * canvas.width;
+          const y = state.pendingCoord.y * canvas.height;
+          ctx.beginPath();
+          ctx.arc(x, y, 8, 0, Math.PI * 2);
+          ctx.fillStyle = "rgba(0, 102, 204, 0.25)";
+          ctx.fill();
+          ctx.strokeStyle = "#0066cc";
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+
+        statusStatsEl.textContent = `Kat: ${state.floors.length}, Düğüm: ${state.nodes.length}, Kenar: ${state.edges.length}`;
+      }
+
+      canvas.addEventListener("mousemove", (evt) => {
+        const pt = getCanvasPoint(evt);
+        statusCoordsEl.textContent = `x: ${pt.x.toFixed(3)}, y: ${pt.y.toFixed(3)}`;
+        if (state.draggingNodeId) {
+          const n = getNodeById(state.draggingNodeId);
+          if (n) {
+            n.x = pt.x;
+            n.y = pt.y;
+            nodeCoordsBadge.textContent = `${n.x.toFixed(3)}, ${n.y.toFixed(3)}`;
+            render();
+          }
+        }
+      });
+
+      canvas.addEventListener("mousedown", (evt) => {
+        const pt = getCanvasPoint(evt);
+        if (state.mode === "node") {
+          state.selectedNodeId = null;
+          state.selectedEdgeIndex = null;
+          state.pendingCoord = pt;
+          syncNodePanel();
+          syncEdgePanel();
+          render();
+          return;
+        }
+        if (state.mode === "edge") {
+          const hit = hitTestNode(pt.x, pt.y);
+          if (!hit) return;
+          if (!state.edgeStartNodeId) {
+            state.edgeStartNodeId = hit.id;
+          } else if (state.edgeStartNodeId === hit.id) {
+            state.edgeStartNodeId = null;
+          } else {
+            const fromNode = getNodeById(state.edgeStartNodeId);
+            const exists = state.edges.some(
+              (e) =>
+                (e.from === fromNode.id && e.to === hit.id) ||
+                (e.from === hit.id && e.to === fromNode.id)
+            );
+            if (exists) {
+              showToast("Bu iki düğüm zaten bağlı", true);
+            } else {
+              const customW = parseFloat(edgeWeightInput.value);
+              const weight = Number.isFinite(customW) && customW > 0 ? customW : computeEuclideanWeight(fromNode, hit);
+              const transition = edgeTransitionSelect.value;
+              state.edges.push({
+                from: fromNode.id,
+                to: hit.id,
+                weight,
+                is_accessible: transition === "stairs" ? false : edgeAccessibleCheckbox.checked,
+                transition_type: transition,
+              });
+              edgeWeightInput.value = "";
+              showToast(`Bağlantı eklendi (${weight})`);
+            }
+            state.edgeStartNodeId = null;
+            renderCrossFloorControls();
+          }
+          syncEdgePanel();
+          render();
+          return;
+        }
+        if (state.mode === "select") {
+          const hitNode = hitTestNode(pt.x, pt.y);
+          if (hitNode) {
+            state.selectedNodeId = hitNode.id;
+            state.selectedEdgeIndex = null;
+            state.draggingNodeId = hitNode.id;
+          } else {
+            const hitEdge = hitTestEdge(pt.x, pt.y);
+            state.selectedNodeId = null;
+            state.selectedEdgeIndex = hitEdge;
+          }
+          syncNodePanel();
+          syncEdgePanel();
+          render();
+        }
+      });
+
+      window.addEventListener("mouseup", () => { state.draggingNodeId = null; });
+      document.getElementById("mode-node").onclick = () => setMode("node");
+      document.getElementById("mode-edge").onclick = () => setMode("edge");
+      document.getElementById("mode-select").onclick = () => setMode("select");
+
+      nodeIdInput.addEventListener("input", () => {
+        if (!state.selectedNodeId) {
+          const clean = nodeIdInput.value.trim().toUpperCase();
+          nodeQrInput.value = clean ? `QR_${clean}` : "";
+        }
+      });
+      edgeTransitionSelect.addEventListener("change", () => {
+        if (edgeTransitionSelect.value === "stairs") edgeAccessibleCheckbox.checked = false;
+        if (edgeTransitionSelect.value === "elevator") edgeAccessibleCheckbox.checked = true;
+      });
+      cfTypeSelect.addEventListener("change", () => {
+        cfAccessibleCheckbox.checked = cfTypeSelect.value !== "stairs";
+      });
+
+      btnSaveNode.addEventListener("click", () => {
+        const id = nodeIdInput.value.trim();
+        if (!id) return showToast("Düğüm ID boş olamaz", true);
+        const keywords = nodeKeywordsInput.value.split(",").map((k) => k.trim()).filter(Boolean);
+        const label = nodeLabelInput.value.trim() || id;
+        const qr = nodeQrInput.value.trim() || `QR_${id}`;
+        const type = nodeTypeSelect.value;
+
+        if (state.selectedNodeId) {
+          const existing = getNodeById(state.selectedNodeId);
+          if (!existing) return;
+          if (id !== existing.id && getNodeById(id)) return showToast("Bu ID zaten kullanılıyor", true);
+          const oldId = existing.id;
+          existing.id = id;
+          existing.type = type;
+          existing.label = label;
+          existing.keywords = keywords;
+          existing.qr_code = qr;
+          if (oldId !== id) {
+            state.edges.forEach((e) => {
+              if (e.from === oldId) e.from = id;
+              if (e.to === oldId) e.to = id;
+            });
+          }
+          state.selectedNodeId = id;
+          showToast("Düğüm güncellendi");
+        } else {
+          if (!state.pendingCoord) return showToast("Önce haritada bir noktaya tıklayın", true);
+          if (getNodeById(id)) return showToast("Bu ID zaten mevcut", true);
+          state.nodes.push({
+            id,
+            floor_id: state.activeFloorId,
+            x: state.pendingCoord.x,
+            y: state.pendingCoord.y,
+            type,
+            label,
+            keywords,
+            qr_code: qr,
+          });
+          state.pendingCoord = null;
+          showToast("Düğüm eklendi");
+        }
+        syncNodePanel();
+        renderCrossFloorControls();
+        render();
+      });
+
+      btnDeleteNode.addEventListener("click", () => {
+        if (!state.selectedNodeId) return;
+        const id = state.selectedNodeId;
+        state.nodes = state.nodes.filter((n) => n.id !== id);
+        state.edges = state.edges.filter((e) => e.from !== id && e.to !== id);
+        state.selectedNodeId = null;
+        state.selectedEdgeIndex = null;
+        syncNodePanel();
+        syncEdgePanel();
+        renderCrossFloorControls();
+        render();
+        showToast("Düğüm silindi");
+      });
+
+      btnUpdateEdge.addEventListener("click", () => {
+        if (state.selectedEdgeIndex === null) return;
+        const e = state.edges[state.selectedEdgeIndex];
+        const w = parseFloat(edgeWeightInput.value);
+        if (!Number.isFinite(w) || w <= 0) return showToast("Geçerli ağırlık girin", true);
+        e.weight = Math.round(w * 10) / 10;
+        e.transition_type = edgeTransitionSelect.value;
+        e.is_accessible = e.transition_type === "stairs" ? false : edgeAccessibleCheckbox.checked;
+        renderCrossFloorControls();
+        render();
+        showToast("Bağlantı güncellendi");
+      });
+
+      btnDeleteEdge.addEventListener("click", () => {
+        if (state.selectedEdgeIndex === null) return;
+        state.edges.splice(state.selectedEdgeIndex, 1);
+        state.selectedEdgeIndex = null;
+        syncEdgePanel();
+        renderCrossFloorControls();
+        render();
+        showToast("Bağlantı silindi");
+      });
+
+      document.getElementById("btn-add-cross-floor").addEventListener("click", () => {
+        const fromId = cfFromSelect.value;
+        const toId = cfToSelect.value;
+        if (!fromId || !toId || fromId === toId) return showToast("Farklı iki düğüm seçin", true);
+        const a = getNodeById(fromId);
+        const b = getNodeById(toId);
+        if (!a || !b || a.floor_id === b.floor_id) return showToast("Farklı katlardan düğüm seçin", true);
+        const exists = state.edges.some(
+          (e) => (e.from === fromId && e.to === toId) || (e.from === toId && e.to === fromId)
+        );
+        if (exists) return showToast("Bu bağlantı zaten mevcut", true);
+        const transition = cfTypeSelect.value;
+        state.edges.push({
+          from: fromId,
+          to: toId,
+          weight: Math.max(0.5, parseFloat(cfWeightInput.value) || 18),
+          is_accessible: transition === "stairs" ? false : cfAccessibleCheckbox.checked,
+          transition_type: transition,
+        });
+        renderCrossFloorControls();
+        render();
+        showToast("Katlar arası bağlantı eklendi");
+      });
+
+      buildingNameInput.addEventListener("input", () => { state.building_name = buildingNameInput.value; });
+
+      document.getElementById("btn-update-floor").addEventListener("click", () => {
+        const floor = getActiveFloor();
+        if (!floor) return;
+        const newId = parseInt(floorIdInput.value, 10);
+        if (!Number.isInteger(newId)) return showToast("Geçerli kat numarası girin", true);
+        if (newId !== floor.floor_id && state.floors.some((f) => f.floor_id === newId)) {
+          return showToast("Bu kat numarası zaten mevcut", true);
+        }
+        const oldId = floor.floor_id;
+        floor.floor_id = newId;
+        floor.floor_name = floorNameInput.value.trim() || `${newId}. Kat`;
+        floor.image_asset = floorAssetInput.value.trim() || `assets/maps/floor_${newId}.png`;
+        if (oldId !== newId) {
+          state.nodes.forEach((n) => { if (n.floor_id === oldId) n.floor_id = newId; });
+          if (state.floorImages[oldId]) {
+            state.floorImages[newId] = state.floorImages[oldId];
+            delete state.floorImages[oldId];
+          }
+          state.activeFloorId = newId;
+        }
+        renderFloorTabs();
+        renderCrossFloorControls();
+        render();
+        showToast("Kat güncellendi");
+      });
+
+      document.getElementById("btn-add-floor").addEventListener("click", () => {
+        const nextId = state.floors.reduce((m, f) => Math.max(m, f.floor_id), -1) + 1;
+        state.floors.push({
+          floor_id: nextId,
+          floor_name: nextId === 0 ? "Zemin Kat (0)" : `${nextId}. Kat`,
+          image_asset: `assets/maps/floor_${nextId}.png`,
+          width: 2400,
+          height: 1600,
+        });
+        state.activeFloorId = nextId;
+        syncFloorInputs();
+        renderFloorTabs();
+        render();
+        showToast("Yeni kat eklendi");
+      });
+
+      document.getElementById("floor-image-input").addEventListener("change", (evt) => {
+        const file = evt.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            const floor = getActiveFloor();
+            floor.width = img.naturalWidth;
+            floor.height = img.naturalHeight;
+            state.floorImages[floor.floor_id] = img;
+            syncFloorInputs();
+            render();
+            showToast(`Kat planı yüklendi (${img.naturalWidth}x${img.naturalHeight})`);
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+        evt.target.value = "";
+      });
+
+      document.getElementById("json-import-input").addEventListener("change", (evt) => {
+        const file = evt.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(reader.result);
+            if (!Array.isArray(parsed.floors) || !Array.isArray(parsed.nodes) || !Array.isArray(parsed.edges)) {
+              throw new Error("Geçersiz şema");
+            }
+            state.building_name = parsed.building_name || "Elektrik-Elektronik Fakültesi";
+            state.floors = parsed.floors;
+            state.nodes = parsed.nodes;
+            state.edges = parsed.edges;
+            state.activeFloorId = state.floors.length ? state.floors[0].floor_id : -1;
+            state.selectedNodeId = null;
+            state.selectedEdgeIndex = null;
+            state.pendingCoord = null;
+            buildingNameInput.value = state.building_name;
+            syncFloorInputs();
+            renderFloorTabs();
+            syncNodePanel();
+            syncEdgePanel();
+            renderCrossFloorControls();
+            render();
+            showToast(`${state.nodes.length} düğüm, ${state.edges.length} kenar yüklendi`);
+          } catch (err) {
+            showToast(`JSON hatası: ${err.message}`, true);
+          }
+        };
+        reader.readAsText(file, "utf-8");
+        evt.target.value = "";
+      });
+
+      document.getElementById("btn-export-json").addEventListener("click", () => {
+        const output = {
+          building_name: state.building_name.trim() || "Elektrik-Elektronik Fakültesi",
+          floors: state.floors,
+          nodes: state.nodes,
+          edges: state.edges,
+        };
+        const blob = new Blob([JSON.stringify(output, null, 2)], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "graph_data.json";
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast("graph_data.json indirildi");
+      });
+
+      syncFloorInputs();
+      renderFloorTabs();
+      renderCrossFloorControls();
+      render();
+    })();
+  </script>
+</body>
+</html>
