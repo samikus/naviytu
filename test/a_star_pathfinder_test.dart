@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_application_2/core/utils/graph_loader.dart';
 import 'package:flutter_application_2/models/node_model.dart';
 import 'package:flutter_application_2/services/a_star_pathfinder.dart';
+import 'package:flutter_application_2/services/voice_guidance_service.dart';
 
 void main() {
   late BuildingGraphData graph;
@@ -93,5 +94,20 @@ void main() {
     expect(GraphLoader.normalizeTurkish('İdari Birimler'), 'idari birimler');
     expect(GraphLoader.compactSearchKey('D-111 Amfi'), 'd111amfi');
     expect(GraphLoader.normalizeTurkish('Öğrenci İşleri'), 'ogrenci isleri');
+  });
+
+  test('Sesli tarif metin formatlayıcısı oda kodlarını ve kat adlarını doğal Türkçeye çevirir', () {
+    expect(
+      VoiceGuidanceService.formatForNaturalSpeech('D-111 hedefine ulaşın'),
+      'D 111 hedefine ulaşın',
+    );
+    expect(
+      VoiceGuidanceService.formatForNaturalSpeech('Bodrum Kata (-1) inin'),
+      'Bodrum Kata eksi birinci kat inin',
+    );
+    expect(
+      VoiceGuidanceService.formatForNaturalSpeech('Böl. Bşk. D-135'),
+      'Bölüm Başkanı D 135',
+    );
   });
 }

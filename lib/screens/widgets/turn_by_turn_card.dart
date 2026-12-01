@@ -5,18 +5,26 @@ import '../../core/theme/app_theme.dart';
 import '../../models/route_step_model.dart';
 import '../../providers/navigation_provider.dart';
 
-/// Alt kısımda kaydırılabilir, sade adım adım yol tarifi kartı.
+/// Alt kısımda kaydırılabilir, sesli tarif kontrollü sade yol tarifi kartı.
 class TurnByTurnCard extends StatefulWidget {
   const TurnByTurnCard({
     super.key,
     required this.route,
     required this.activeStepIndex,
     required this.onStepSelected,
+    required this.isSpeaking,
+    required this.isAutoTourActive,
+    required this.onSpeakStep,
+    required this.onToggleAutoTour,
   });
 
   final RouteResult route;
   final int activeStepIndex;
   final ValueChanged<int> onStepSelected;
+  final bool isSpeaking;
+  final bool isAutoTourActive;
+  final VoidCallback onSpeakStep;
+  final VoidCallback onToggleAutoTour;
 
   @override
   State<TurnByTurnCard> createState() => _TurnByTurnCardState();
@@ -145,8 +153,11 @@ class _TurnByTurnCardState extends State<TurnByTurnCard> {
                 child: ListView.separated(
                   shrinkWrap: true,
                   itemCount: widget.route.steps.length,
-                  separatorBuilder: (_, _) =>
-                      const Divider(height: 1, indent: 44, color: AppTheme.hairline),
+                  separatorBuilder: (_, _) => const Divider(
+                    height: 1,
+                    indent: 44,
+                    color: AppTheme.hairline,
+                  ),
                   itemBuilder: (_, idx) {
                     final step = widget.route.steps[idx];
                     final isCurrent = idx == widget.activeStepIndex;
@@ -232,7 +243,7 @@ class _TurnByTurnCardState extends State<TurnByTurnCard> {
         mainAxisSize: MainAxisSize.min,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(14, 10, 10, 6),
+            padding: const EdgeInsets.fromLTRB(14, 8, 8, 6),
             child: Row(
               children: [
                 Text(
@@ -255,29 +266,83 @@ class _TurnByTurnCardState extends State<TurnByTurnCard> {
                   ),
                 ),
                 if (widget.route.isAccessibleRoute) ...[
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 8),
                   const Text(
                     'Engelsiz',
                     style: TextStyle(
-                      fontSize: 12.5,
+                      fontSize: 12,
                       fontWeight: FontWeight.w500,
                       color: AppTheme.accent,
                     ),
                   ),
                 ],
                 const Spacer(),
+                // Adımı sesli oku / durdur
+                IconButton(
+                  tooltip: widget.isSpeaking ? 'Sesi durdur' : 'Adımı dinle',
+                  onPressed: widget.onSpeakStep,
+                  icon: Icon(
+                    widget.isSpeaking
+                        ? CupertinoIcons.stop_circle
+                        : CupertinoIcons.speaker_2,
+                    size: 18,
+                    color: widget.isSpeaking
+                        ? AppTheme.accent
+                        : AppTheme.inkSecondary,
+                  ),
+                  visualDensity: VisualDensity.compact,
+                  constraints: const BoxConstraints(
+                    minWidth: 32,
+                    minHeight: 32,
+                  ),
+                ),
+                // Tüm rotayı sırayla sesli tarif et
+                TextButton.icon(
+                  onPressed: widget.onToggleAutoTour,
+                  icon: Icon(
+                    widget.isAutoTourActive
+                        ? CupertinoIcons.pause_fill
+                        : CupertinoIcons.play_fill,
+                    size: 12,
+                  ),
+                  label: Text(
+                    widget.isAutoTourActive ? 'Durdur' : 'Sesli tarif',
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  style: TextButton.styleFrom(
+                    foregroundColor: widget.isAutoTourActive
+                        ? AppTheme.destinationRed
+                        : AppTheme.accent,
+                    backgroundColor: widget.isAutoTourActive
+                        ? AppTheme.destinationRed.withValues(alpha: 0.08)
+                        : AppTheme.accentSoft,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    minimumSize: const Size(0, 28),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                ),
+                const SizedBox(width: 4),
                 TextButton(
                   onPressed: _showAllStepsModal,
                   style: TextButton.styleFrom(
-                    foregroundColor: AppTheme.accent,
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    foregroundColor: AppTheme.inkSecondary,
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
                     minimumSize: const Size(0, 28),
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
                   child: Text(
                     'Adımlar (${steps.length})',
                     style: const TextStyle(
-                      fontSize: 13,
+                      fontSize: 12.5,
                       fontWeight: FontWeight.w500,
                       fontFeatures: AppTheme.tabularNums,
                     ),

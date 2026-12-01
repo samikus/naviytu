@@ -98,7 +98,7 @@ class _SearchLocationSheetState extends State<SearchLocationSheet> {
       ('C Blok', FacultyBlock.c),
       ('B Blok', FacultyBlock.b),
       ('A Blok', FacultyBlock.a),
-      ('Galeri', FacultyBlock.gallery),
+      ('Ana Giriş', FacultyBlock.gallery),
     ];
 
     return SizedBox(

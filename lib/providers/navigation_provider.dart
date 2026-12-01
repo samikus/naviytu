@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../core/utils/graph_loader.dart';
@@ -5,6 +7,7 @@ import '../models/floor_model.dart';
 import '../models/node_model.dart';
 import '../models/route_step_model.dart';
 import '../services/a_star_pathfinder.dart';
+import '../services/voice_guidance_service.dart';
 
 /// Haritada blok bazlı görünüm ve tasnif seçenekleri.
 enum FacultyBlock {
@@ -25,7 +28,7 @@ enum FacultyBlock {
       case FacultyBlock.a:
         return 'A Blok';
       case FacultyBlock.gallery:
-        return 'Galeri';
+        return 'Ana Giriş';
     }
   }
 
@@ -41,21 +44,6 @@ enum FacultyBlock {
         return 'Kontrol ve Otomasyon';
       case FacultyBlock.gallery:
         return 'Ana Giriş, Dekanlık ve İdari Birimler';
-    }
-  }
-
-  String get codePrefix {
-    switch (this) {
-      case FacultyBlock.d:
-        return 'D_';
-      case FacultyBlock.c:
-        return 'C_';
-      case FacultyBlock.b:
-        return 'B_';
-      case FacultyBlock.a:
-        return 'A_';
-      case FacultyBlock.gallery:
-        return 'F_';
     }
   }
 
@@ -94,8 +82,18 @@ enum FacultyBlock {
 }
 
 /// Uygulamanın çevrimdışı harita verisini, aktif blok/kat görünümünü,
-/// rota durumunu ve engelsiz modunu yöneten state sınıfı.
+/// rota durumunu, engelsiz modunu ve yapay zeka sesli tarif modunu yönetir.
 class NavigationProvider extends ChangeNotifier {
+  NavigationProvider({VoiceGuidanceService? voiceService})
+      : _voiceService = voiceService ?? VoiceGuidanceService() {
+    _voiceService.attachCallbacks(
+      onSpeakingChanged: notifyListeners,
+      onCompleted: _handleStepSpeechCompleted,
+    );
+  }
+
+  final VoiceGuidanceService _voiceService;
+
   BuildingGraphData? _graph;
   AStarPathfinder? _pathfinder;
 
@@ -108,6 +106,10 @@ class NavigationProvider extends ChangeNotifier {
   NodeModel? _startNode;
   NodeModel? _endNode;
   bool _accessibleOnly = false;
+
+  bool _voiceEnabled = false;
+  bool _isAutoTourActive = false;
+  Timer? _autoTourTimer;
 
   RouteResult? _currentRoute;
   String? _routeError;
@@ -128,18 +130,20 @@ class NavigationProvider extends ChangeNotifier {
   NodeModel? get endNode => _endNode;
   bool get accessibleOnly => _accessibleOnly;
 
+  bool get voiceEnabled => _voiceEnabled;
+  bool get isSpeaking => _voiceService.isSpeaking;
+  bool get isAutoTourActive => _isAutoTourActive;
+
   RouteResult? get currentRoute => _currentRoute;
   String? get routeError => _routeError;
   int get activeStepIndex => _activeStepIndex;
 
-  /// Aktif rotanın geçtiği blok kümesini döndürür.
   Set<FacultyBlock> get blocksInvolvedInRoute {
     final route = _currentRoute;
     if (route == null) return const {};
     return route.pathNodes.map((n) => FacultyBlock.fromNodeId(n.id)).toSet();
   }
 
-  /// Aktif seçili blok ve kat içindeki düğümleri döndürür.
   List<NodeModel> nodesForSelectedBlockAndFloor() {
     final g = _graph;
     if (g == null) return const [];
@@ -233,6 +237,7 @@ class NavigationProvider extends ChangeNotifier {
   }
 
   void clearRoute() {
+    _stopVoiceAndTour();
     _startNode = null;
     _endNode = null;
     _currentRoute = null;
@@ -247,14 +252,92 @@ class NavigationProvider extends ChangeNotifier {
     _recalculateRoute();
   }
 
-  void selectStep(int index) {
+  /// Yapay zeka sesli tarif modunu açar veya kapatır.
+  void toggleVoiceMode() {
+    _voiceEnabled = !_voiceEnabled;
+    if (!_voiceEnabled) {
+      _stopVoiceAndTour();
+    } else if (_currentRoute != null) {
+      _speakCurrentStepInternal();
+    }
+    notifyListeners();
+  }
+
+  /// Aktif adımı tek seferlik sesli okur; zaten okuyorsa durdurur.
+  void speakOrStopCurrentStep() {
+    if (_voiceService.isSpeaking) {
+      _stopVoiceAndTour();
+      notifyListeners();
+      return;
+    }
+    _speakCurrentStepInternal();
+  }
+
+  /// Aktif adımdan hedefe kadar tüm adımları haritayla senkron şekilde sırayla okur.
+  void toggleAutoVoiceTour() {
+    final route = _currentRoute;
+    if (route == null || route.steps.isEmpty) return;
+
+    if (_isAutoTourActive) {
+      _stopVoiceAndTour();
+      notifyListeners();
+      return;
+    }
+
+    _voiceEnabled = true;
+    _isAutoTourActive = true;
+    notifyListeners();
+    _speakCurrentStepInternal();
+  }
+
+  void selectStep(int index, {bool userInitiated = true}) {
     final route = _currentRoute;
     if (route == null || index < 0 || index >= route.steps.length) return;
+    if (userInitiated && _isAutoTourActive) {
+      _isAutoTourActive = false;
+      _autoTourTimer?.cancel();
+    }
     _activeStepIndex = index;
     final step = route.steps[index];
     _selectedFloorId = step.floorId;
     _selectedBlock = FacultyBlock.fromNodeId(step.fromNodeId);
     notifyListeners();
+
+    if (_voiceEnabled && userInitiated) {
+      _speakCurrentStepInternal();
+    }
+  }
+
+  void _speakCurrentStepInternal() {
+    final route = _currentRoute;
+    if (route == null || route.steps.isEmpty) return;
+    final idx = _activeStepIndex.clamp(0, route.steps.length - 1);
+    final step = route.steps[idx];
+    final text = VoiceGuidanceService.buildStepSpeech(step, route.steps.length);
+    unawaited(_voiceService.speak(text));
+  }
+
+  void _handleStepSpeechCompleted() {
+    if (!_isAutoTourActive) return;
+    final route = _currentRoute;
+    if (route == null || _activeStepIndex >= route.steps.length - 1) {
+      _isAutoTourActive = false;
+      notifyListeners();
+      return;
+    }
+
+    _autoTourTimer?.cancel();
+    _autoTourTimer = Timer(const Duration(milliseconds: 550), () {
+      if (!_isAutoTourActive) return;
+      selectStep(_activeStepIndex + 1, userInitiated: false);
+      _speakCurrentStepInternal();
+    });
+  }
+
+  void _stopVoiceAndTour() {
+    _isAutoTourActive = false;
+    _autoTourTimer?.cancel();
+    unawaited(_voiceService.stop());
   }
 
   NodeModel? applyQrCode(String rawCode) {
@@ -323,6 +406,7 @@ class NavigationProvider extends ChangeNotifier {
   }
 
   void _recalculateRoute() {
+    _stopVoiceAndTour();
     _routeError = null;
     _activeStepIndex = 0;
 
@@ -347,8 +431,22 @@ class NavigationProvider extends ChangeNotifier {
       _currentRoute = result;
       _selectedBlock = FacultyBlock.fromNodeId(_startNode!.id);
       _selectedFloorId = _startNode!.floorId;
+      if (_voiceEnabled) {
+        unawaited(
+          _voiceService.speak(
+            VoiceGuidanceService.buildRouteOverviewSpeech(result),
+          ),
+        );
+      }
     }
 
     notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _autoTourTimer?.cancel();
+    unawaited(_voiceService.dispose());
+    super.dispose();
   }
 }

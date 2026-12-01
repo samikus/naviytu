@@ -49,9 +49,8 @@ class HomeNavigationScreen extends StatelessWidget {
         titleSpacing: 16,
         title: Text(provider.buildingName),
         actions: [
-          // Üst barda tek dokunuşla çalışan sakin Engelsiz Rota anahtarı
           Padding(
-            padding: const EdgeInsets.only(right: 4),
+            padding: const EdgeInsets.only(right: 2),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -65,7 +64,7 @@ class HomeNavigationScreen extends StatelessWidget {
                         : AppTheme.inkSecondary,
                   ),
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: 4),
                 Transform.scale(
                   scale: 0.82,
                   child: CupertinoSwitch(
@@ -77,6 +76,20 @@ class HomeNavigationScreen extends StatelessWidget {
                   ),
                 ),
               ],
+            ),
+          ),
+          IconButton(
+            tooltip:
+                provider.voiceEnabled ? 'Sesli tarifi kapat' : 'Sesli tarifi aç',
+            onPressed: provider.isLoading ? null : provider.toggleVoiceMode,
+            icon: Icon(
+              provider.voiceEnabled
+                  ? CupertinoIcons.speaker_2_fill
+                  : CupertinoIcons.speaker_slash,
+              size: 19,
+              color: provider.voiceEnabled
+                  ? AppTheme.accent
+                  : AppTheme.inkSecondary,
             ),
           ),
           IconButton(
@@ -140,7 +153,15 @@ class HomeNavigationScreen extends StatelessWidget {
 
     final floor = provider.selectedFloor;
     final route = provider.currentRoute;
-    final activeStep = (route != null &&
+
+    // Adım adım kart yalnızca Engelsiz Mod veya Sesli Tarif açıkken gösterilir;
+    // normal kullanımda haritada kesintisiz çizgi ve sade özet şeridi yeterlidir.
+    final showStepByStep = provider.accessibleOnly ||
+        provider.voiceEnabled ||
+        provider.isAutoTourActive;
+
+    final activeStep = (showStepByStep &&
+            route != null &&
             provider.activeStepIndex >= 0 &&
             provider.activeStepIndex < route.steps.length)
         ? route.steps[provider.activeStepIndex]
@@ -205,7 +226,7 @@ class HomeNavigationScreen extends StatelessWidget {
           ),
         ),
 
-        // 3. Seçili Bloğun Kat Planı (Tek Blok Görünümü)
+        // 3. Seçili Bloğun Kat Planı
         Expanded(
           child: floor == null
               ? const Center(child: Text('Kat planı bulunamadı'))
@@ -222,7 +243,7 @@ class HomeNavigationScreen extends StatelessWidget {
                 ),
         ),
 
-        // 4. Alt Yol Tarifi Kartı veya Durum Çubuğu
+        // 4. Alt Alan
         if (provider.routeError != null)
           Container(
             margin: const EdgeInsets.fromLTRB(16, 10, 16, 14),
@@ -255,11 +276,69 @@ class HomeNavigationScreen extends StatelessWidget {
               ],
             ),
           )
-        else if (route != null)
+        else if (route != null && showStepByStep)
           TurnByTurnCard(
             route: route,
             activeStepIndex: provider.activeStepIndex,
             onStepSelected: provider.selectStep,
+            isSpeaking: provider.isSpeaking,
+            isAutoTourActive: provider.isAutoTourActive,
+            onSpeakStep: provider.speakOrStopCurrentStep,
+            onToggleAutoTour: provider.toggleAutoVoiceTour,
+          )
+        else if (route != null)
+          // Normal kullanım: adım kalabalığı olmadan yalnızca sade mesafe/süre özeti
+          Container(
+            margin: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: AppTheme.surface,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppTheme.hairline),
+            ),
+            child: Row(
+              children: [
+                Text(
+                  '${route.totalWeight.round()} m',
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    fontFeatures: AppTheme.tabularNums,
+                    color: AppTheme.inkPrimary,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  '${route.estimatedMinutes} dk',
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontFeatures: AppTheme.tabularNums,
+                    color: AppTheme.inkSecondary,
+                  ),
+                ),
+                const Spacer(),
+                TextButton.icon(
+                  onPressed: provider.toggleAutoVoiceTour,
+                  icon: const Icon(CupertinoIcons.speaker_2, size: 15),
+                  label: const Text(
+                    'Sesli tarif',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppTheme.accent,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                ),
+              ],
+            ),
           )
         else
           Padding(
@@ -291,7 +370,6 @@ class HomeNavigationScreen extends StatelessWidget {
   }
 }
 
-/// Apple tarzı sakin blok seçici (D · C · B · A · Galeri).
 class _BlockSegmentedControl extends StatelessWidget {
   const _BlockSegmentedControl({
     required this.selectedBlock,
@@ -339,19 +417,23 @@ class _BlockSegmentedControl extends StatelessWidget {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Text(
-                      block.shortLabel,
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight:
-                            isSelected ? FontWeight.w600 : FontWeight.w500,
-                        color: isSelected
-                            ? AppTheme.inkPrimary
-                            : AppTheme.inkSecondary,
+                    Flexible(
+                      child: Text(
+                        block.shortLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight:
+                              isSelected ? FontWeight.w600 : FontWeight.w500,
+                          color: isSelected
+                              ? AppTheme.inkPrimary
+                              : AppTheme.inkSecondary,
+                        ),
                       ),
                     ),
                     if (onRoute) ...[
-                      const SizedBox(width: 4),
+                      const SizedBox(width: 3),
                       Container(
                         width: 5,
                         height: 5,
@@ -372,7 +454,6 @@ class _BlockSegmentedControl extends StatelessWidget {
   }
 }
 
-/// Sağ üstte kompakt kat seçici (-1, 0, 1, 2, 3).
 class _FloorCompactControl extends StatelessWidget {
   const _FloorCompactControl({
     required this.availableFloors,
@@ -463,7 +544,6 @@ class _FloorCompactControl extends StatelessWidget {
   }
 }
 
-/// Başlangıç ve hedef seçim alanı — ince çizgili, sakin iki satırlı kart.
 class _RouteInputCard extends StatelessWidget {
   const _RouteInputCard({
     required this.startLabel,

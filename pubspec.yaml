@@ -14,6 +14,7 @@ dependencies:
   cupertino_icons: ^1.0.8
   provider: ^6.1.2
   mobile_scanner: ^6.0.2
+  flutter_tts: ^4.2.2
 
 dev_dependencies:
   flutter_test:
